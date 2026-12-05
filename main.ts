@@ -25,11 +25,23 @@ if (bytes.length > MAX_BYTES) {
 if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) {
   throw new Error("entry.png does not start with the PNG magic bytes");
 }
-// Read the IHDR chunk (bytes 16-23) to confirm the declared size.
+// Read the IHDR chunk (bytes 16-23) to confirm the declared size: this
+// entry is drawn at exactly 1024x1024.
 const width = bytes.readUInt32BE(16);
 const height = bytes.readUInt32BE(20);
-if (width > 1024 || height > 1024) {
-  throw new Error(`entry.png is ${width}x${height}, over the 1024x1024 limit`);
+if (width !== 1024 || height !== 1024) {
+  throw new Error(`entry.png is ${width}x${height}, not 1024x1024`);
+}
+// The file must end with a whole IEND chunk (12 bytes: zero length,
+// "IEND", the standard CRC): a truncated PNG is not a whole image.
+if (bytes.length < 12) {
+  throw new Error("entry.png is too short to hold an IEND chunk");
+}
+const iendLength = bytes.readUInt32BE(bytes.length - 12);
+const iendType = bytes.subarray(bytes.length - 8, bytes.length - 4).toString("ascii");
+const iendCrc = bytes.readUInt32BE(bytes.length - 4);
+if (iendLength !== 0 || iendType !== "IEND" || iendCrc !== 0xae426082) {
+  throw new Error("entry.png does not end with a valid IEND chunk");
 }
 
 mkdirSync(dirname(out), { recursive: true });
