@@ -1,0 +1,44 @@
+// news-image-20261205 — entry program.
+//
+// Writes the front-page image of Saturday 5 December 2026 to the output
+// path (first argument, default /output/entry.png). The image is drawn by
+// generate.py and stored in this repo as entry.png; this program copies it
+// byte for byte after checking it is a real PNG under the 1 MiB limit, so
+// two runs always write the same bytes.
+//
+// Usage: node main.ts [output-path]
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const MAX_BYTES = 1048576;
+
+const here = dirname(fileURLToPath(import.meta.url));
+const src = join(here, "entry.png");
+const out = process.argv[2] ?? "/output/entry.png";
+
+const bytes = readFileSync(src);
+if (bytes.length > MAX_BYTES) {
+  throw new Error(`entry.png is ${bytes.length} bytes, over the 1 MiB limit`);
+}
+if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) {
+  throw new Error("entry.png does not start with the PNG magic bytes");
+}
+// Read the IHDR chunk (bytes 16-23) to confirm the declared size.
+const width = bytes.readUInt32BE(16);
+const height = bytes.readUInt32BE(20);
+if (width > 1024 || height > 1024) {
+  throw new Error(`entry.png is ${width}x${height}, over the 1024x1024 limit`);
+}
+
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, bytes);
+// Read the output back and confirm it is byte-identical to the source.
+const written = readFileSync(out);
+if (!written.equals(bytes)) {
+  throw new Error("output does not match entry.png after writing");
+}
+console.log(
+  `OK ${out} (${bytes.length} bytes, ${width}x${height}, copied from entry.png)`,
+);
