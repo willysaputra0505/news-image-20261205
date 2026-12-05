@@ -1,11 +1,13 @@
-// news-image-20261205 — entry program (v3).
+// news-image-20261205 — entry program (v4).
 //
 // Writes the front-page image of Saturday 5 December 2026 to the output
 // path (first argument, default /output/entry.png). The image is drawn by
-// generate3.py and stored in this repo as entry.png; this program copies it
+// generate4.py and stored in this repo as entry.png; this program copies it
 // byte for byte after checking it is a real PNG under the 1 MiB limit, so
-// two runs always write the same bytes. v3: F-16 leads, Saudi missile +
-// Reko Diq hostages featured, US jobs dropped, Bitcoin "holds below".
+// two runs always write the same bytes. v4: all 13 card scenes rewritten
+// at full scale, Venezuela rally featured, Gaza floods (2 Dec) and Duterte
+// rests (4 Dec) removed as misdated, numbers strip swaps "62 Papua" for
+// "65 yrs Fort Hood".
 //
 // Usage: node main.ts [output-path]
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -42,6 +44,46 @@ if (bitDepth !== 8 || colourType !== 2) {
   throw new Error(
     `entry.png is bit depth ${bitDepth} colour type ${colourType}, not 8-bit RGB`,
   );
+}
+// CRC-32 (IEEE) over a byte range, the checksum PNG chunks carry: the
+// IHDR chunk's stored CRC (bytes 29-32) must equal the CRC of its type
+// ("IHDR") plus its 13 data bytes, or the header itself is corrupt.
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function crc32(buf: Buffer, start: number, end: number): number {
+  let c = 0xffffffff;
+  for (let i = start; i < end; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+const ihdrCrcStored = bytes.readUInt32BE(29);
+const ihdrCrcComputed = crc32(bytes, 12, 29);
+if (ihdrCrcStored !== ihdrCrcComputed) {
+  throw new Error(
+    `entry.png IHDR CRC mismatch: stored ${ihdrCrcStored.toString(16)}, computed ${ihdrCrcComputed.toString(16)}`,
+  );
+}
+// Walk the chunk chain from the end of IHDR (offset 33) and require at
+// least one IDAT chunk before IEND: a PNG with no image data is a blank
+// page, not a front page. Chunk layout: 4-byte length, 4-byte type,
+// length bytes of data, 4-byte CRC.
+let offset = 33;
+let idatBytes = 0;
+let sawIend = false;
+while (offset + 8 <= bytes.length) {
+  const len = bytes.readUInt32BE(offset);
+  const type = bytes.subarray(offset + 4, offset + 8).toString("ascii");
+  if (type === "IDAT") idatBytes += len;
+  if (type === "IEND") {
+    sawIend = true;
+    break;
+  }
+  offset += 12 + len;
+}
+if (!sawIend || idatBytes === 0) {
+  throw new Error("entry.png has no IDAT image data before IEND");
 }
 // The file must end with a whole IEND chunk (12 bytes: zero length,
 // "IEND", the standard CRC): a truncated PNG is not a whole image.
