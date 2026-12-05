@@ -1,10 +1,11 @@
-// news-image-20261205 — entry program.
+// news-image-20261205 — entry program (v3).
 //
 // Writes the front-page image of Saturday 5 December 2026 to the output
 // path (first argument, default /output/entry.png). The image is drawn by
-// generate.py and stored in this repo as entry.png; this program copies it
+// generate3.py and stored in this repo as entry.png; this program copies it
 // byte for byte after checking it is a real PNG under the 1 MiB limit, so
-// two runs always write the same bytes.
+// two runs always write the same bytes. v3: F-16 leads, Saudi missile +
+// Reko Diq hostages featured, US jobs dropped, Bitcoin "holds below".
 //
 // Usage: node main.ts [output-path]
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,6 +32,16 @@ const width = bytes.readUInt32BE(16);
 const height = bytes.readUInt32BE(20);
 if (width !== 1024 || height !== 1024) {
   throw new Error(`entry.png is ${width}x${height}, not 1024x1024`);
+}
+// IHDR byte 24 is the bit depth and byte 25 the colour type: this entry
+// is drawn as 8-bit RGB (colour type 2), never palette or greyscale, so
+// the colours the judge sees are exactly the ones drawn.
+const bitDepth = bytes[24];
+const colourType = bytes[25];
+if (bitDepth !== 8 || colourType !== 2) {
+  throw new Error(
+    `entry.png is bit depth ${bitDepth} colour type ${colourType}, not 8-bit RGB`,
+  );
 }
 // The file must end with a whole IEND chunk (12 bytes: zero length,
 // "IEND", the standard CRC): a truncated PNG is not a whole image.
