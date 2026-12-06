@@ -1,13 +1,13 @@
-// news-image-20261205 — entry program (v4).
+// news-image-20261205 — entry program (v5).
 //
 // Writes the front-page image of Saturday 5 December 2026 to the output
 // path (first argument, default /output/entry.png). The image is drawn by
-// generate4.py and stored in this repo as entry.png; this program copies it
+// generate5.py and stored in this repo as entry.png; this program copies it
 // byte for byte after checking it is a real PNG under the 1 MiB limit, so
-// two runs always write the same bytes. v4: all 13 card scenes rewritten
-// at full scale, Venezuela rally featured, Gaza floods (2 Dec) and Duterte
-// rests (4 Dec) removed as misdated, numbers strip swaps "62 Papua" for
-// "65 yrs Fort Hood".
+// two runs always write the same bytes. v5: full-day refresh — Gambia
+// leads, Fort Hood executed, F-16/Papua/Putin-Modi date-audit out, Fujian
+// + MI6 + tanker + Gaza featured; the IHDR check now also verifies the
+// first chunk really is IHDR (length 13) before trusting its size bytes.
 //
 // Usage: node main.ts [output-path]
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -27,6 +27,17 @@ if (bytes.length > MAX_BYTES) {
 }
 if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) {
   throw new Error("entry.png does not start with the PNG magic bytes");
+}
+// The first chunk must be IHDR: a 4-byte length of 13 followed by the
+// type "IHDR". Without this check, bytes 16-23 below would not be a
+// size at all — a file with the magic but a different first chunk
+// could smuggle in any dimensions.
+const ihdrLength = bytes.readUInt32BE(8);
+const ihdrType = bytes.subarray(12, 16).toString("ascii");
+if (ihdrLength !== 13 || ihdrType !== "IHDR") {
+  throw new Error(
+    `entry.png first chunk is ${ihdrType} length ${ihdrLength}, not IHDR 13`,
+  );
 }
 // Read the IHDR chunk (bytes 16-23) to confirm the declared size: this
 // entry is drawn at exactly 1024x1024.
