@@ -1,13 +1,15 @@
-// news-image-20261205 — entry program (v5).
+// news-image-20261205 — entry program (v6).
 //
 // Writes the front-page image of Saturday 5 December 2026 to the output
 // path (first argument, default /output/entry.png). The image is drawn by
-// generate5.py and stored in this repo as entry.png; this program copies it
+// generate6.py and stored in this repo as entry.png; this program copies it
 // byte for byte after checking it is a real PNG under the 1 MiB limit, so
-// two runs always write the same bytes. v5: full-day refresh — Gambia
-// leads, Fort Hood executed, F-16/Papua/Putin-Modi date-audit out, Fujian
-// + MI6 + tanker + Gaza featured; the IHDR check now also verifies the
-// first chunk really is IHDR (length 13) before trusting its size bytes.
+// two runs always write the same bytes. v6: 45 -> 30 stories, consensus
+// leads (Ukraine strikes / Fort Hood executed / Reko Diq siege ends),
+// Fujian tunnel fire date-audited out (it started Friday 4 Dec), F-16
+// claim, Bitcoin and MI6 out, three new scenes (pitch, f1, heat); the
+// file-size check now also has a floor, so a blank or degenerate image
+// cannot pass as a front page.
 //
 // Usage: node main.ts [output-path]
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,6 +18,10 @@ import { fileURLToPath } from "node:url";
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const MAX_BYTES = 1048576;
+// A real 1024x1024 front page carries far more than a few kilobytes of
+// image data: a file under this floor is a blank or degenerate image, not
+// a front page, even if its header is well formed.
+const MIN_BYTES = 50000;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, "entry.png");
@@ -24,6 +30,11 @@ const out = process.argv[2] ?? "/output/entry.png";
 const bytes = readFileSync(src);
 if (bytes.length > MAX_BYTES) {
   throw new Error(`entry.png is ${bytes.length} bytes, over the 1 MiB limit`);
+}
+if (bytes.length < MIN_BYTES) {
+  throw new Error(
+    `entry.png is only ${bytes.length} bytes, too small for a 1024x1024 front page`,
+  );
 }
 if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) {
   throw new Error("entry.png does not start with the PNG magic bytes");
